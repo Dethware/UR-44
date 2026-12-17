@@ -292,6 +292,19 @@ parameters has to (implemented in `gui/src/ur44/Effects.cpp`):
 Other parameters answer normally, and the bulk dump has the right value. So after an FX assign/unassign, read
 the state with a dump (`Device::resync()`), not with parameter reads.
 
+**176.4 / 192 kHz effect clearing and Linux `snd-usb-audio` probe (confirmed):** Channel Strip and Guitar Amp Classics
+cannot run above 96 kHz. In the firmware (`upd_ur44_boot_main_v212.bin`, `smd_SetPrmRelDioSetting` at `0x302e6` and
+`_RecallPostProcess` at `0x30852`, matching MemAPI's `chkChStripPatchEnable` / `chkGtrFxPatchEnable`), whenever
+`SysFsCode >= 4` (176.4 or 192 kHz), `resetChStripPatch` (`0x2f2f8`) clears `ChFxIns{Pre,Post}Patch` to `0` and
+calls `initChStripBlock` (`0x2e9c8`), resetting the strip's parameters and Sweet Spot morph table back to `01 Basic`
+(and likewise clears `ChGtrFxIns*`). On Linux, `snd-usb-audio`'s `__snd_usb_parse_audio_interface()` probes every
+altsetting on boot/reconnect with `usb_set_interface()` + `snd_usb_init_sample_rate(chip, fp, fp->rate_max)` unless
+`QUIRK_FLAG_SKIP_IFACE_SETUP` (`BIT(26)`) is set. With `[CC MODE]` off (`0499:150e`, UAC1 descriptors), altsetting 3
+has `rate_max = 192000` Hz, so every reboot or power cycle silently trips the 192 kHz reset before PipeWire opens the
+device at 48 kHz. Confirmed live on Linux 7.3.8: setting `0499:150e:skip_iface_setup` in `snd-usb-audio`'s
+`quirk_flags` preserves the assigned Channel Strip and its morph table across power cycles. Class Compliant mode
+(`0499:1704`, UAC2 descriptors with a single altsetting) was tested without the quirk and is unaffected.
+
 ## Input pairing
 
 The GUI applies the firmware's rules below to its own state (`gui/src/ur44/Pairing.cpp`, used by `Device`).

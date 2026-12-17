@@ -49,6 +49,23 @@ DESTDIR="$pkgdir" cmake --install build
 
 `BUILD_TESTING=OFF` skips the tests and the Qt Test dependency.
 
+### Keeping Channel Strip effects across reboots (Linux)
+
+With the `[CC MODE]` switch off (`0499:150e`), the Linux USB audio driver probes the UR44's highest supported sample
+rate (192 kHz) whenever the computer boots or the device reconnects. Because the UR44 disables Channel Strip and Guitar
+Amp effects above 96 kHz, this clears any assigned effects and resets their strips to `01 Basic` even if your audio
+server runs at 48 kHz. Class Compliant mode (`0499:1704`) is not affected.
+
+To stop the driver from doing this on kernels with `skip_iface_setup` support (Linux 6.19+ / 7.x), create
+`/etc/modprobe.d/ur44.conf`:
+
+```
+options snd-usb-audio quirk_flags=0499:150e:skip_iface_setup
+```
+
+Then reboot (or reload `snd-usb-audio` / write `0499:150e:skip_iface_setup` to
+`/sys/module/snd_usb_audio/parameters/quirk_flags` before reconnecting the UR44).
+
 ## CLI tools
 
 ```bash
